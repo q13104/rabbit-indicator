@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐰 兔兔指標</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #fdf6ee; --surface: #fff9f2; --border: #e8d5c0;
+  --accent: #e85d2f; --text: #2c1a0e; --muted: #8a7060;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Noto Sans TC', sans-serif; min-height: 100vh; }
+.app { max-width: 860px; margin: 0 auto; padding: 20px 14px 80px; }
+
+header { text-align: center; padding: 28px 0 22px; }
+.logo-row { font-size: 50px; line-height: 1; margin-bottom: 6px; animation: hop 2.5s ease-in-out infinite; }
+@keyframes hop { 0%,100%{transform:translateY(0)} 40%{transform:translateY(-8px)} 60%{transform:translateY(-4px)} }
+h1 { font-size: 26px; font-weight: 900; color: var(--accent); letter-spacing: 0.08em; }
+.subtitle { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.motto { display:inline-block;margin-top:10px;background:#fff3e0;border:1.5px solid #f5c880;border-radius:20px;padding:5px 16px;font-size:12px;color:#a05c00;font-weight:500; }
+
+.mode-tabs { display:flex;background:#ede0d4;border-radius:10px;padding:4px;gap:4px;margin-bottom:16px; }
+.mode-tab { flex:1;padding:8px;border-radius:7px;border:none;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;font-weight:500;transition:all 0.2s; }
+.mode-tab.active { background:white;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,0.1); }
+
+.card { background:white;border:1.5px solid var(--border);border-radius:16px;overflow:visible;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,0.05); }
+.card > *:first-child { border-radius:14px 14px 0 0; overflow:hidden; }
+.card > *:last-child { border-radius:0 0 14px 14px; overflow:hidden; }
+
+/* ── Auto Search ── */
+.search-inner { padding: 20px 18px; }
+.search-inner h3 { font-size:13px;color:var(--muted);margin-bottom:14px;font-weight:600; }
+.search-row { display:flex;gap:8px;align-items:stretch; }
+.search-input { flex:1;background:var(--bg);border:1.5px solid var(--border);border-radius:9px;padding:12px 14px;color:var(--text);font-size:15px;font-family:'JetBrains Mono',monospace;outline:none;transition:border-color 0.2s; }
+.search-input:focus { border-color:var(--accent); }
+.search-input::placeholder { color:#c0a898;font-family:'Noto Sans TC',sans-serif;font-size:13px; }
+.search-btn { padding:12px 20px;background:var(--accent);border:none;border-radius:9px;color:white;font-size:13px;font-weight:700;cursor:pointer;font-family:'Noto Sans TC',sans-serif;white-space:nowrap;transition:opacity 0.2s,transform 0.1s; }
+.search-btn:hover { opacity:0.9;transform:translateY(-1px); }
+.search-btn:disabled { opacity:0.4;cursor:not-allowed;transform:none; }
+.search-hint { font-size:11px;color:var(--muted);margin-top:8px; }
+.search-hint code { background:#f0e8e0;padding:1px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace; }
+
+/* Loading spinner */
+.loading-box { padding:30px;text-align:center; }
+.spinner { width:32px;height:32px;border:3px solid #f0dcc8;border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.loading-txt { font-size:13px;color:var(--muted); }
+
+/* Error box */
+.error-box { margin:0 18px 14px;padding:12px 14px;background:#fff0f0;border:1.5px solid #e88080;border-radius:10px;color:#c03030;font-size:13px;display:flex;align-items:center;gap:8px; }
+
+/* Chat */
+.chat-messages { height:380px;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth; }
+.chat-messages::-webkit-scrollbar { width:4px; }
+.chat-messages::-webkit-scrollbar-thumb { background:var(--border);border-radius:2px; }
+.msg { display:flex;gap:8px;animation:popIn 0.25s ease; }
+@keyframes popIn { from{opacity:0;transform:scale(0.96) translateY(6px)} to{opacity:1;transform:none} }
+.msg.user { flex-direction:row-reverse; }
+.msg-avatar { width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;margin-top:2px; }
+.msg.bot .msg-avatar { background:#fff0e0;border:1.5px solid #f5c880; }
+.msg.user .msg-avatar { background:#e8f4ff;border:1.5px solid #aacfee; }
+.msg-bubble { max-width:80%;padding:11px 15px;border-radius:12px;font-size:13.5px;line-height:1.65; }
+.msg.bot .msg-bubble { background:#fff8f0;border:1px solid #f0dcc8;border-top-left-radius:3px; }
+.msg.user .msg-bubble { background:#e8f4ff;border:1px solid #b8d8f0;border-top-right-radius:3px; }
+.chat-input-area { background:#faf0e6;border-top:1.5px solid var(--border);padding:12px 14px; }
+.input-row { display:flex;gap:8px;align-items:center; }
+.chat-input { flex:1;background:white;border:1.5px solid var(--border);border-radius:8px;padding:10px 13px;color:var(--text);font-size:13px;font-family:'Noto Sans TC',sans-serif;outline:none;transition:border-color 0.2s; }
+.chat-input:focus { border-color:var(--accent); }
+.chat-input::placeholder { color:#c0a898; }
+.send-btn { width:40px;height:40px;border-radius:8px;background:var(--accent);border:none;color:white;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform 0.15s;flex-shrink:0; }
+.send-btn:hover { transform:scale(1.06); }
+.send-btn:disabled { opacity:0.4; }
+
+/* Manual */
+.manual-inner { padding:18px; }
+.manual-inner h3 { font-size:13px;color:var(--muted);margin-bottom:14px; }
+.field-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px; }
+.field { display:flex;flex-direction:column;gap:4px; }
+.field label { font-size:11px;color:var(--muted);font-weight:500; }
+.field input { background:var(--bg);border:1.5px solid var(--border);border-radius:7px;padding:9px 11px;color:var(--text);font-size:14px;font-family:'JetBrains Mono',monospace;outline:none;transition:border-color 0.2s; }
+.field input:focus { border-color:var(--accent); }
+.calc-btn { width:100%;padding:12px;background:var(--accent);border:none;border-radius:9px;color:white;font-size:14px;font-weight:700;cursor:pointer;font-family:'Noto Sans TC',sans-serif;letter-spacing:0.05em;transition:opacity 0.2s,transform 0.1s; }
+.calc-btn:hover { opacity:0.92;transform:translateY(-1px); }
+
+/* Result */
+.result-header { background:linear-gradient(135deg,#fff3e0,#ffe0cc);border-bottom:1.5px solid var(--border);padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap; }
+.stock-title { font-size:17px;font-weight:900; }
+.stock-meta { font-size:12px;color:var(--muted);margin-top:2px;font-family:'JetBrains Mono',monospace; }
+.data-source { font-size:10px;color:#a09080;margin-top:3px; }
+.status-big { padding:8px 14px;border-radius:20px;font-size:13px;font-weight:700;text-align:center;white-space:nowrap;flex-shrink:0; }
+
+.section { padding:16px 18px;border-bottom:1.5px solid #f0dcc8;overflow:visible; }
+.section:last-child { border-bottom:none; }
+.sec-title { font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;letter-spacing:0.06em; }
+
+/* Wave bar */
+.wave-bar-outer { position:relative;margin-bottom:44px;padding:12px 0 0; }
+.wave-bar { display:flex;height:32px;border-radius:8px;overflow:hidden;position:relative; }
+.wave-seg { display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;font-family:'JetBrains Mono',monospace;overflow:hidden;white-space:nowrap; }
+.seg-leek   { background:#c8f0c8;color:#276827;border-right:2px solid #a0d8a0; }
+.seg-watch  { background:#e8e0d8;color:#605040;border-right:2px solid #d0c4b0; }
+.seg-go     { background:#b8f0d0;color:#0a5a30;border-right:2px solid #80d8a8; }
+.seg-warn   { background:#fff0a0;color:#806000;border-right:2px solid #e8d060; }
+.seg-reduce { background:#ffd8a0;color:#804000;border-right:2px solid #e8b060; }
+.seg-exit   { background:#ffc0c0;color:#800000; }
+.price-needle { position:absolute;top:0;bottom:0;width:3px;background:#2c1a0e;border-radius:3px;z-index:20;transition:left 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+.price-needle::before { content:attr(data-price);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#2c1a0e;color:white;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap; }
+.price-needle::after { content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top:4px solid #2c1a0e; }
+.stop-needle { position:absolute;top:0;bottom:0;width:2px;background:#d63030;border-radius:2px;z-index:18; }
+.stop-needle::after { content:attr(data-label);position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#d63030;color:white;font-size:9px;font-family:'JetBrains Mono',monospace;font-weight:700;padding:2px 5px;border-radius:4px;white-space:nowrap; }
+.bar-ruler { display:flex;justify-content:space-between;margin-top:36px;font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;overflow:hidden; }
+
+/* Levels */
+.levels-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:8px; }
+.level-card { background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:10px 10px 8px; }
+.level-card.c-leek   { border-color:#a0d8a0;background:#f0fff0; }
+.level-card.c-watch  { border-color:#d8ccc0;background:#f8f4f0; }
+.level-card.c-warn   { border-color:#e8d060;background:#fffef0; }
+.level-card.c-reduce { border-color:#e8b060;background:#fff8f0; }
+.level-card.c-exit   { border-color:#e88080;background:#fff8f8; }
+.level-card.c-stop   { border-color:#d63030;background:#fff2f2; }
+.level-icon { font-size:18px;margin-bottom:3px; }
+.level-name { font-size:10px;color:var(--muted);font-weight:600; }
+.level-price { font-size:15px;font-weight:900;font-family:'JetBrains Mono',monospace;margin:2px 0; }
+.level-mult { font-size:10px;color:var(--muted); }
+.level-note { font-size:10px;line-height:1.4;color:#60504a;margin-top:4px; }
+
+/* Zone box */
+.zone-box { border-radius:12px;padding:14px 16px;margin-bottom:10px; }
+.zone-box-top { display:flex;align-items:center;gap:10px;margin-bottom:8px; }
+.zone-box-icon { font-size:26px; }
+.zone-box-title { font-size:16px;font-weight:900; }
+.zone-box-sub { font-size:11px;opacity:0.8; }
+.zone-box-desc { font-size:13px;line-height:1.65; }
+.zone-box-tip { margin-top:10px;padding:8px 12px;background:rgba(255,255,255,0.6);border-radius:7px;font-size:12px;color:#50403a;line-height:1.5; }
+.stop-box { background:#fff2f2;border:1.5px dashed #d63030;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px; }
+.stop-box-l { font-size:26px; }
+.stop-title { font-size:13px;font-weight:700;color:#d63030; }
+.stop-price { font-size:20px;font-weight:900;color:#d63030;font-family:'JetBrains Mono',monospace; }
+.stop-desc { font-size:11px;color:#a05050;margin-top:2px; }
+.leek-box { background:linear-gradient(135deg,#e8ffe8,#f0fff0);border:1.5px solid #80c880;border-radius:12px;padding:14px 16px;display:flex;align-items:flex-start;gap:10px;margin-bottom:10px; }
+.leek-box-icon { font-size:28px; }
+.leek-title { font-size:14px;font-weight:900;color:#276827; }
+.leek-desc { font-size:12px;color:#3a703a;margin-top:3px;line-height:1.55; }
+.prev-box { margin-top:10px;padding:10px 12px;background:#f0f8ff;border:1.5px solid #b8d8f0;border-radius:10px;font-size:12px; }
+.prev-box-title { font-weight:700;color:#2060a0;margin-bottom:4px; }
+
+/* Legend */
+.legend-section { background:white;border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px; }
+.legend-title { font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;letter-spacing:0.06em; }
+.legend-grid { display:grid;grid-template-columns:1fr 1fr;gap:6px; }
+.legend-item { display:flex;align-items:center;gap:7px;font-size:12px; }
+.legend-dot { width:10px;height:10px;border-radius:50%;flex-shrink:0; }
+
+.typing { display:flex;gap:4px;align-items:center;padding:3px 0; }
+.typing span { width:7px;height:7px;background:#c8a898;border-radius:50%;animation:typ 1.2s infinite; }
+.typing span:nth-child(2){animation-delay:0.2s} .typing span:nth-child(3){animation-delay:0.4s}
+@keyframes typ { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-5px);opacity:1} }
+
+.disclaimer { text-align:center;font-size:11px;color:var(--muted);padding:16px;border-top:1px solid var(--border);line-height:1.6; }
+code { background:#f0e8e0;padding:1px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px; }
+
+@media (max-width:480px) {
+  .levels-grid { grid-template-columns:repeat(2,1fr); }
+  .field-grid { grid-template-columns:1fr; }
+  .msg-bubble { max-width:90%; }
+  .result-header { flex-direction:column;align-items:flex-start; }
+  .status-big { align-self:stretch;text-align:center; }
+  .section { padding:14px 12px; }
+  .result-header { padding:14px 12px; }
+  .app { padding:16px 10px 80px; }
+  .search-row { flex-direction:column; }
+  .search-btn { width:100%; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo-row">🐰</div>
+    <h1>兔兔指標</h1>
+    <p class="subtitle">台股外資成本波浪分析 · 入場出場訊號</p>
+    <div class="motto">「買比自己成本高的股！低推上 = 盤整/收貨」</div>
+  </header>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="setMode('auto')">🔍 自動查詢</button>
+    <button class="mode-tab" onclick="setMode('chat')">💬 對話模式</button>
+    <button class="mode-tab" onclick="setMode('manual')">✏️ 手動輸入</button>
+  </div>
+
+  <!-- AUTO MODE -->
+  <div id="auto-mode">
+    <div class="card">
+      <div class="search-inner">
+        <h3>🔍 輸入股票代碼，自動抓取外資資料</h3>
+        <div class="search-row">
+          <input class="search-input" id="autoInput" placeholder="輸入股票代碼，例：2330" maxlength="6"
+            onkeydown="if(event.key==='Enter')autoSearch()">
+          <button class="search-btn" id="searchBtn" onclick="autoSearch()">🐰 查詢分析</button>
+        </div>
+        <div class="search-hint">
+          資料來源：台灣證交所公開資訊 · 外資成本為近60日加權估算
+        </div>
+      </div>
+    </div>
+    <div id="autoResult"></div>
+  </div>
+
+  <!-- CHAT MODE -->
+  <div id="chat-mode" style="display:none;">
+    <div class="card">
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg bot">
+          <div class="msg-avatar">🐰</div>
+          <div class="msg-bubble">
+            嗨！我是兔兔指標 🥕<br><br>
+            輸入格式：<br>
+            <code>成本 850 收盤 920</code><br>
+            <code>2330 成本 1482 收盤 1810</code><br>
+            <code>成本 105.6 收盤 98.8 前日 97.2</code><br><br>
+            🧅韭菜警告 · 🚀突破點 · 🎯三關卡 · 🛑停損線
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <input class="chat-input" id="chatInput" placeholder="成本 850 收盤 920 ..."
+            onkeydown="if(event.key==='Enter')sendMsg()">
+          <button class="send-btn" id="sendBtn" onclick="sendMsg()">➤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANUAL MODE -->
+  <div id="manual-mode" style="display:none;">
+    <div class="card">
+      <div class="manual-inner">
+        <h3>📊 手動輸入外資成本分析</h3>
+        <div class="field-grid">
+          <div class="field"><label>股票代碼 / 名稱</label><input type="text" id="m_stock" placeholder="2330"></div>
+          <div class="field"><label>外資成本 (元)</label><input type="number" id="m_cost" placeholder="850.00" step="0.01"></div>
+          <div class="field"><label>當日收盤價 (元)</label><input type="number" id="m_close" placeholder="920.00" step="0.01"></div>
+          <div class="field"><label>前日收盤 (選填)</label><input type="number" id="m_prev" placeholder="910.00" step="0.01"></div>
+        </div>
+        <button class="calc-btn" onclick="manualCalc()">🐰 計算兔兔指標</button>
+      </div>
+    </div>
+    <div id="manualResult"></div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend-section">
+    <div class="legend-title">📖 波浪關卡說明</div>
+    <div class="legend-grid">
+      <div class="legend-item"><div class="legend-dot" style="background:#80c880"></div>股價 &lt; 成本｜🧅 韭菜危險區</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#b0a898"></div>成本 ~ ×1.04｜👀 觀察 / 盤整</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2ea869"></div>×1.04 突破點｜🚀 站穩起飛</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f0a500"></div>×1.2 關卡一｜🎯 第一波高點</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#e07020"></div>×1.4 關卡二｜🎯 第二波高點</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#d63030"></div>×1.7 關卡三｜⚠️ 最後高點出場</div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    ⚠️ 兔兔指標僅供學習參考，不構成投資建議。<br>
+    外資成本為估算值，與坊間工具可能略有差異。投資有風險，請自行評估判斷。
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// ZONES
+// ══════════════════════════════════════
+const ZONES = [
+  { key:'leek',   emoji:'🧅', name:'韭菜危險區',     color:'#276827', bg:'#e8ffe8', border:'#80c880',
+    desc:'股價低於外資成本，外資目前虧損。法人可能仍在低點盤整收貨，非強勢多頭結構，不建議入場。',
+    tip:'耐心等候站上成本×1.04突破點，站不穩會繼續盤整收貨。停損或守候！' },
+  { key:'watch',  emoji:'👀', name:'觀察 / 盤整區',   color:'#605040', bg:'#f5f0ec', border:'#d0c4b0',
+    desc:'股價略高於外資成本，外資小幅獲利。多頭結構初步成立，但尚未確認突破，可能反覆盤整。',
+    tip:'等待站穩×1.04再考慮進場，此區可能反覆盤整3~5日。' },
+  { key:'go',     emoji:'🚀', name:'突破起飛區',     color:'#0a5a30', bg:'#edfff5', border:'#60d898',
+    desc:'站上外資成本×1.04（突破點），確認多頭趨勢脫離成本區，這是確立多頭排列的關鍵一步。',
+    tip:'可輕倉進場，目標看向關卡一（×1.2）。若跌破突破點則重新觀察。' },
+  { key:'warn',   emoji:'🎯', name:'關卡一（×1.2）', color:'#806000', bg:'#fffce0', border:'#e8d060',
+    desc:'已達第一波高點。外資獲利20%，後續可能出現階段性壓力，化壓力為支撐後再走一波。盤整3~5日。',
+    tip:'高位續抱不追價。等盤整3~5日回測後再決定加碼。停利目標看關卡二（×1.4）。' },
+  { key:'reduce', emoji:'🎯', name:'關卡二（×1.4）', color:'#804000', bg:'#fff5e8', border:'#e8b060',
+    desc:'第二波高點。外資獲利40%，出貨風險升高。若要走最後一波需等盤整較久，1.4波浪可能出現多次。',
+    tip:'建議減碼，僅留強勢倉位。最後一波目標關卡三（×1.7）。' },
+  { key:'exit',   emoji:'⚠️', name:'關卡三（×1.7）', color:'#800000', bg:'#fff0f0', border:'#e88080',
+    desc:'已達最後一波高點，進入過熱追買區。外資獲利超70%，買在此處略低於1.7倍當韭菜花！',
+    tip:'強烈建議出場或大幅減碼。買在此區通常是被當韭菜的開始，結束整個走法。' },
+];
+
+function getZone(price, cost) {
+  const r = price / cost;
+  if (r < 1)    return ZONES[0];
+  if (r < 1.04) return ZONES[1];
+  if (r < 1.2)  return ZONES[2];
+  if (r < 1.4)  return ZONES[3];
+  if (r < 1.7)  return ZONES[4];
+  return ZONES[5];
+}
+const fmt = n => Number(n).toFixed(2);
+const pct = n => (n>=0?'+':'')+Number(n).toFixed(1)+'%';
+
+// ══════════════════════════════════════
+// BUILD RESULT CARD
+// ══════════════════════════════════════
+function buildResult(code, name, cost, closePrice, prevClose, dataSource) {
+  const zone = getZone(closePrice, cost);
+  const profitPct = (closePrice - cost) / cost * 100;
+  const stopLoss = closePrice * 0.94;
+  const c104=cost*1.04, c12=cost*1.2, c14=cost*1.4, c17=cost*1.7;
+
+  const barMin=cost*0.82, barMax=cost*1.88, barRange=barMax-barMin;
+  const lp = v => Math.min(Math.max((v-barMin)/barRange*100,0),100).toFixed(2);
+  const wp = (a,b) => Math.min(Math.max((Math.min(b,barMax)-Math.max(a,barMin))/barRange*100,0),100).toFixed(2);
+
+  const segs=[
+    {cls:'seg-leek',  from:barMin,to:cost,  txt:'🧅韭'},
+    {cls:'seg-watch', from:cost,  to:c104,  txt:'👀觀'},
+    {cls:'seg-go',    from:c104,  to:c12,   txt:'🚀入'},
+    {cls:'seg-warn',  from:c12,   to:c14,   txt:'🎯一'},
+    {cls:'seg-reduce',from:c14,   to:c17,   txt:'🎯二'},
+    {cls:'seg-exit',  from:c17,   to:barMax,txt:'⚠️出'},
+  ];
+  const segsHtml=segs.map(s=>`<div class="wave-seg ${s.cls}" style="width:${wp(s.from,s.to)}%">${s.txt}</div>`).join('');
+
+  const levels=[
+    {icon:'🧅',name:'韭菜警戒', price:cost,    mult:'成本',  note:'低於此=外資虧損，危！',     cls:'c-leek'},
+    {icon:'👀',name:'觀察盤整', price:c104,    mult:'×1.04', note:'突破此點才確立多頭起飛。',   cls:'c-watch'},
+    {icon:'🚀',name:'關卡一',   price:c12,     mult:'×1.2',  note:'第一波高點，盤整3~5日。',   cls:'c-warn'},
+    {icon:'🎯',name:'關卡二',   price:c14,     mult:'×1.4',  note:'第二波目標，留意出貨壓力。', cls:'c-reduce'},
+    {icon:'⚠️',name:'關卡三',   price:c17,     mult:'×1.7',  note:'最後高點，過熱區勿追！',    cls:'c-exit'},
+    {icon:'🛑',name:'停損線',   price:stopLoss,mult:'-6%',   note:'現價下跌6%，務必設定。',    cls:'c-stop'},
+  ];
+
+  const isLeek = zone.key==='leek';
+  const leekHtml = isLeek ? `
+    <div class="leek-box">
+      <div class="leek-box-icon">🧅</div>
+      <div>
+        <div class="leek-title">⚠️ 韭菜危險區！現價低於外資成本</div>
+        <div class="leek-desc">外資目前虧損 ${pct(profitPct)}，法人可能仍在低點盤整收貨。<br>
+        買在此區可能是被當韭菜的開始。<strong>建議停損或等候突破×1.04（${fmt(c104)}）再進場。</strong></div>
+      </div>
+    </div>` : '';
+
+  const prevHtml = prevClose ? `
+    <div class="prev-box">
+      <div class="prev-box-title">📅 情境B — 盤中開盤參考（前日收盤 ${fmt(prevClose)}）</div>
+      <div>前日外資獲利 <strong>${pct((prevClose-cost)/cost*100)}</strong>，位於 <strong>${getZone(prevClose,cost).emoji} ${getZone(prevClose,cost).name}</strong></div>
+      <div style="margin-top:4px;color:#405070;font-size:11px;">${getZone(prevClose,cost).tip}</div>
+    </div>` : '';
+
+  const srcNote = dataSource ? `<div class="data-source">📡 ${dataSource}</div>` : '';
+
+  return `<div class="card">
+    <div class="result-header">
+      <div>
+        <div class="stock-title">${name||code}${name&&code?' ('+code+')':''}</div>
+        <div class="stock-meta">外資成本 ${fmt(cost)} ｜ 收盤 ${fmt(closePrice)} ｜ 外資獲利 ${pct(profitPct)}</div>
+        ${srcNote}
+      </div>
+      <div class="status-big" style="background:${zone.bg};border:1.5px solid ${zone.border};color:${zone.color}">
+        ${zone.emoji} ${zone.name}
+      </div>
+    </div>
+
+    <div class="section" style="overflow:visible">
+      <div class="sec-title">📊 波浪位置圖</div>
+      <div class="wave-bar-outer">
+        <div class="wave-bar">
+          ${segsHtml}
+          <div class="stop-needle" style="left:${lp(stopLoss)}%" data-label="停損${fmt(stopLoss)}"></div>
+          <div class="price-needle" style="left:${lp(closePrice)}%" data-price="${fmt(closePrice)}"></div>
+        </div>
+        <div class="bar-ruler">
+          <span>🧅韭菜</span><span>👀觀察</span><span>×1.04</span><span>×1.2</span><span>×1.4</span><span>×1.7</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">🎯 關鍵價位</div>
+      <div class="levels-grid">
+        ${levels.map(l=>`<div class="level-card ${l.cls}">
+          <div class="level-icon">${l.icon}</div>
+          <div class="level-name">${l.name}</div>
+          <div class="level-price" style="color:${l.cls==='c-stop'?'#d63030':'var(--text)'}">${fmt(l.price)}</div>
+          <div class="level-mult">${l.mult}</div>
+          <div class="level-note">${l.note}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-title">📋 操作分析</div>
+      ${leekHtml}
+      <div class="zone-box" style="background:${zone.bg};border:1.5px solid ${zone.border}">
+        <div class="zone-box-top">
+          <div class="zone-box-icon">${zone.emoji}</div>
+          <div>
+            <div class="zone-box-title" style="color:${zone.color}">情境A（盤後）：${zone.name}</div>
+            <div class="zone-box-sub" style="color:${zone.color}">外資獲利 ${pct(profitPct)} · 明日操作建議</div>
+          </div>
+        </div>
+        <div class="zone-box-desc">${zone.desc}</div>
+        <div class="zone-box-tip">💡 ${zone.tip}</div>
+      </div>
+      <div class="stop-box">
+        <div class="stop-box-l">🛑</div>
+        <div>
+          <div class="stop-title">停損線（現價 -6%）</div>
+          <div class="stop-price">${fmt(stopLoss)}</div>
+          <div class="stop-desc">若股價跌破 ${fmt(stopLoss)} 建議執行停損，控管風險。</div>
+        </div>
+      </div>
+      ${prevHtml}
+    </div>
+  </div>`;
+}
+
+// ══════════════════════════════════════
+// AUTO SEARCH
+// ══════════════════════════════════════
+async function autoSearch() {
+  const code = document.getElementById('autoInput').value.trim().toUpperCase();
+  const btn  = document.getElementById('searchBtn');
+  const res  = document.getElementById('autoResult');
+  if (!code) return;
+
+  btn.disabled = true;
+  res.innerHTML = `<div class="card"><div class="loading-box">
+    <div class="spinner"></div>
+    <div class="loading-txt">正在查詢 ${code} 的外資資料...</div>
+  </div></div>`;
+
+  try {
+    const resp = await fetch(`/api/stock?code=${code}`);
+    const data = await resp.json();
+
+    if (!resp.ok || data.error) {
+      res.innerHTML = `<div class="error-box">⚠️ ${data.error || '查詢失敗，請稍後再試'}</div>`;
+      return;
+    }
+    if (!data.cost || !data.closePrice) {
+      res.innerHTML = `<div class="error-box">⚠️ 找不到 ${code} 的完整資料，請確認代碼或改用手動輸入模式。</div>`;
+      return;
+    }
+
+    const srcNote = `證交所資料 · 外資成本採近${data.costDays||60}日加權估算 · 最後更新：${data.date||''}`;
+    res.innerHTML = buildResult(data.code, data.name, data.cost, data.closePrice, data.prevClose, srcNote);
+
+  } catch (e) {
+    res.innerHTML = `<div class="error-box">⚠️ 網路錯誤：${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ══════════════════════════════════════
+// CHAT MODE
+// ══════════════════════════════════════
+function addMsg(role, html) {
+  const wrap = document.getElementById('chatMessages');
+  const div  = document.createElement('div'); div.className = `msg ${role}`;
+  const av   = document.createElement('div'); av.className  = 'msg-avatar'; av.textContent = role==='bot'?'🐰':'👤';
+  const bub  = document.createElement('div'); bub.className = 'msg-bubble'; bub.innerHTML  = html;
+  div.appendChild(av); div.appendChild(bub);
+  wrap.appendChild(div); wrap.scrollTop = wrap.scrollHeight;
+  return div;
+}
+
+async function sendMsg() {
+  const inp  = document.getElementById('chatInput');
+  const btn  = document.getElementById('sendBtn');
+  const text = inp.value.trim();
+  if (!text) return;
+  addMsg('user', text); inp.value = ''; btn.disabled = true;
+  const ty = addMsg('bot', '<div class="typing"><span></span><span></span><span></span></div>');
+  await new Promise(r => setTimeout(r, 600)); ty.remove();
+
+  const costM  = text.match(/成本\s*([\d.]+)/);
+  const closeM = text.match(/收盤[價]?\s*([\d.]+)/);
+  const prevM  = text.match(/前日[收盤]?\s*([\d.]+)/);
+  const codeM  = text.match(/\b(\d{4,6})\b/);
+  const cost   = costM  ? parseFloat(costM[1])  : null;
+  const close  = closeM ? parseFloat(closeM[1]) : null;
+  const prev   = prevM  ? parseFloat(prevM[1])  : null;
+  const code   = codeM  ? codeM[1] : '';
+
+  if (cost && close) {
+    const d = addMsg('bot', '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">✅ 分析完成</div>');
+    d.querySelector('.msg-bubble').innerHTML += buildResult(code,'',cost,close,prev,null);
+  } else if (codeM && !cost) {
+    addMsg('bot', `想自動查詢 ${codeM[1]} 嗎？切換到「🔍 自動查詢」頁面輸入代碼即可！🐰`);
+  } else if (text.match(/說明|怎麼用|help/)) {
+    addMsg('bot', `🐰 對話模式用法：<br><br><code>成本 850 收盤 920</code><br><code>2330 成本 1482 收盤 1810</code><br><br>自動抓資料請切換到「🔍 自動查詢」！`);
+  } else {
+    addMsg('bot', `沒看到成本或收盤價 🐰<br>試試：<code>成本 850 收盤 920</code><br>或切換「🔍 自動查詢」直接輸入代碼！`);
+  }
+  btn.disabled = false;
+}
+
+// ══════════════════════════════════════
+// MANUAL MODE
+// ══════════════════════════════════════
+function manualCalc() {
+  const stock = document.getElementById('m_stock').value.trim() || '';
+  const cost  = parseFloat(document.getElementById('m_cost').value);
+  const close = parseFloat(document.getElementById('m_close').value);
+  const prev  = parseFloat(document.getElementById('m_prev').value) || null;
+  const res   = document.getElementById('manualResult');
+  if (!cost || !close) {
+    res.innerHTML = `<div style="padding:12px;background:#fff0f0;border:1.5px solid #e88080;border-radius:8px;color:#d63030;font-size:13px;margin-bottom:14px;">⚠️ 請填入「外資成本」與「當日收盤價」</div>`;
+    return;
+  }
+  res.innerHTML = buildResult(stock, '', cost, close, prev, '手動輸入');
+}
+
+// ══════════════════════════════════════
+// MODE SWITCH
+// ══════════════════════════════════════
+function setMode(mode) {
+  const modes = ['auto','chat','manual'];
+  modes.forEach((m,i) => {
+    document.getElementById(`${m}-mode`).style.display = m===mode ? 'block' : 'none';
+    document.querySelectorAll('.mode-tab')[i].classList.toggle('active', m===mode);
+  });
+}
+
+// Enter key for auto search
+document.getElementById('autoInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') autoSearch();
+});
+</script>
+</body>
+</html>
