@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   const stockId = code.trim();
   const BASE = 'https://api.finmindtrade.com/api/v4/data';
   const endDate   = toDateStr(new Date());
-  const startDate = toDateStr(daysAgo(400)); // 多抓一點
+  const startDate = toDateStr(daysAgo(1200)); // 抓約3年，更接近業界持倉累積起點
 
   try {
     // ── 1. 股價 ──
@@ -70,12 +70,14 @@ export default async function handler(req, res) {
       B_buy60_avg:        calcRolling(foreignRows, avgMap,          60,  'buy'),
       // C: 近60日買進 × (高+低)/2
       C_buy60_hl:         calcRolling(foreignRows, highLowAvgMap,   60,  'buy'),
-      // D: 移動持倉 × 均價（之前版本）
+      // D: 移動持倉 × 均價
       D_holding_avg:      calcMovingHolding(foreignRows, avgMap),
-      // E: 移動持倉 × 收盤價
+      // E: 移動持倉 × 收盤價（主力算法）
       E_holding_close:    calcMovingHolding(foreignRows, priceMap),
       // F: 移動持倉 × (高+低)/2
       F_holding_hl:       calcMovingHolding(foreignRows, highLowAvgMap),
+      // G: 移動持倉 × 收盤價，賣出時「不扣成本」（另一種業界做法）
+      G_holding_close_v2: calcMovingHoldingV2(foreignRows, priceMap),
     };
 
     const r2 = (n) => n ? Math.round(n * 100) / 100 : null;
@@ -129,6 +131,28 @@ function calcMovingHolding(rows, priceMap) {
       const actualSell = Math.min(sell, holdShares);
       holdValue  -= actualSell * costPs;
       holdShares -= actualSell;
+    }
+    if (holdShares <= 0) { holdShares = 0; holdValue = 0; }
+  }
+  return holdShares > 0 ? holdValue / holdShares : null;
+}
+
+// ── 移動持倉 v2：賣出只減張數，不重算成本（部分工具的做法）──
+// 原理：外資賣出視為「已實現」，剩餘持倉成本只看買進的加權
+function calcMovingHoldingV2(rows, priceMap) {
+  let holdShares = 0, holdValue = 0;
+  for (const r of rows) {
+    const buy   = parseInt(r.buy  || 0, 10);
+    const sell  = parseInt(r.sell || 0, 10);
+    const price = priceMap[r.date];
+    if (!price) continue;
+    if (buy > 0) {
+      holdValue  += buy * price;
+      holdShares += buy;
+    }
+    if (sell > 0) {
+      // 只減張數，不動 holdValue（讓平均成本因賣出而上升）
+      holdShares -= Math.min(sell, holdShares);
     }
     if (holdShares <= 0) { holdShares = 0; holdValue = 0; }
   }
