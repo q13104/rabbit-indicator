@@ -83,7 +83,7 @@ export default async function handler(req, res) {
       Object.entries(methods).map(([k, v]) => [k, r2(v)])
     );
 
-    // 目前預設用 E（移動持倉 × 收盤價），最接近多數看盤工具
+    // 預設用 E：移動持倉 × 收盤價（最接近籌碼K線、三竹股市算法）
     const cost = r2(methods.E_holding_close ?? methods.D_holding_avg ?? methods.A_buy60_close);
 
     return res.status(200).json({
@@ -92,7 +92,7 @@ export default async function handler(req, res) {
       cost,
       costDays: foreignRows.length,
       date: latestDate,
-      ...(debug === '1' ? { debug: allMethods } : {})
+      ...(debug === '1' ? { debug: allMethods } : {})  // ?debug=1 可查看所有算法
     });
 
   } catch (err) {
