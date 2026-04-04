@@ -1,47 +1,43 @@
-// api/stock.js — 兔兔指標後端 API v4
-// 外資成本計算：業界主流「移動加權平均持股成本」
-// 公式：用外資淨買超（買-賣）× 當日均價累積，模擬外資總持倉成本
+// api/stock.js — 兔兔指標後端 API v5
+// 外資成本：開啟 debug 模式，回傳三種算法結果供比對
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const { code } = req.query;
+  const { code, debug } = req.query;
   if (!code) return res.status(400).json({ error: '請提供股票代碼' });
 
   const stockId = code.trim();
   const BASE = 'https://api.finmindtrade.com/api/v4/data';
-
-  // 抓一年資料，模擬外資持倉成本更準確
   const endDate   = toDateStr(new Date());
-  const startDate = toDateStr(daysAgo(365));
+  const startDate = toDateStr(daysAgo(400)); // 多抓一點
 
   try {
-    // ── 1. 股價資料 ──────────────────────────────────────
+    // ── 1. 股價 ──
     const priceResp = await fetchJSON(
       `${BASE}?dataset=TaiwanStockPrice&data_id=${stockId}&start_date=${startDate}&end_date=${endDate}`
     );
-
     if (!priceResp?.data?.length) {
-      return res.status(404).json({
-        error: `找不到股票代碼 ${stockId}，請確認代碼是否正確`
-      });
+      return res.status(404).json({ error: `找不到股票代碼 ${stockId}` });
     }
 
     const priceRows = priceResp.data.sort((a, b) => a.date.localeCompare(b.date));
     let stockName = stockId;
-    const priceMap  = {};   // date -> close
-    const avgMap    = {};   // date -> 當日均價 (成交金額/成交股數)
+    const priceMap = {}, avgMap = {}, highLowAvgMap = {};
 
     for (const r of priceRows) {
       if (r.stock_name) stockName = r.stock_name;
       const close = parseFloat(r.close);
       const vol   = parseFloat(r.Trading_Volume); // 股
       const val   = parseFloat(r.Trading_money);  // 元
-      priceMap[r.date] = close;
-      // 當日均價 = 成交金額 / 成交股數；若無則用收盤價
-      avgMap[r.date] = (vol > 0 && val > 0) ? val / vol : close;
+      const high  = parseFloat(r.max);
+      const low   = parseFloat(r.min);
+
+      priceMap[r.date]        = close;
+      avgMap[r.date]          = (vol > 0 && val > 0) ? val / vol : close;
+      highLowAvgMap[r.date]   = (high + low) / 2; // 最高+最低 / 2（另一種均價）
     }
 
     const sortedDates = Object.keys(priceMap).sort();
@@ -50,153 +46,103 @@ export default async function handler(req, res) {
     const prevDate    = sortedDates.length >= 2 ? sortedDates[sortedDates.length - 2] : null;
     const prevClose   = prevDate ? priceMap[prevDate] : null;
 
-    // ── 2. 三大法人資料 ───────────────────────────────────
+    // ── 2. 法人資料 ──
     const instResp = await fetchJSON(
       `${BASE}?dataset=TaiwanStockInstitutionalInvestorsBuySell&data_id=${stockId}&start_date=${startDate}&end_date=${endDate}`
     );
-
     if (!instResp?.data?.length) {
       return res.status(200).json({
-        code: stockId, name: stockName,
-        closePrice, prevClose, cost: null, costDays: 0, date: latestDate,
-        warning: '查無外資買賣資料，請改用手動輸入'
+        code: stockId, name: stockName, closePrice, prevClose,
+        cost: null, costDays: 0, date: latestDate,
+        warning: '查無外資資料，請手動輸入'
       });
     }
 
-    // 只取外資
     const foreignRows = instResp.data
       .filter(r => r.name === 'Foreign_Investor')
       .sort((a, b) => a.date.localeCompare(b.date));
 
-    // ── 3. 三種成本計算法 ────────────────────────────────
+    // ── 3. 六種算法全部跑 ──
+    const methods = {
+      // A: 近60日買進 × 收盤價
+      A_buy60_close:      calcRolling(foreignRows, priceMap,        60,  'buy'),
+      // B: 近60日買進 × 均價
+      B_buy60_avg:        calcRolling(foreignRows, avgMap,          60,  'buy'),
+      // C: 近60日買進 × (高+低)/2
+      C_buy60_hl:         calcRolling(foreignRows, highLowAvgMap,   60,  'buy'),
+      // D: 移動持倉 × 均價（之前版本）
+      D_holding_avg:      calcMovingHolding(foreignRows, avgMap),
+      // E: 移動持倉 × 收盤價
+      E_holding_close:    calcMovingHolding(foreignRows, priceMap),
+      // F: 移動持倉 × (高+低)/2
+      F_holding_hl:       calcMovingHolding(foreignRows, highLowAvgMap),
+    };
 
-    // 【方法A】近60日買進加權均價（rolling buy cost）
-    //   = Σ(買進張×收盤價) / Σ(買進張)  ← FinLab 公式
-    const costA = calcRollingBuyCost(foreignRows, priceMap, 60);
+    const r2 = (n) => n ? Math.round(n * 100) / 100 : null;
+    const allMethods = Object.fromEntries(
+      Object.entries(methods).map(([k, v]) => [k, r2(v)])
+    );
 
-    // 【方法B】近60日淨買超加權均價（rolling net cost）
-    //   = Σ(淨買超張×收盤價) / Σ(淨買超張)  ← 適合反映持倉方向
-    const costB = calcRollingNetCost(foreignRows, priceMap, 60);
-
-    // 【方法C】累積持倉移動加權成本（moving avg cost）
-    //   模擬外資真實持股成本：每日依淨買超增減持倉，用均價更新加權成本
-    //   這是籌碼K線、XQ等工具最常用的業界主流算法
-    const costC = calcMovingHoldingCost(foreignRows, avgMap);
-
-    // 選最接近實際報價的方法（優先用方法C，若無效退到A）
-    const cost     = costC ?? costB ?? costA;
-    const costDays = foreignRows.length;
-
-    if (!cost) {
-      return res.status(200).json({
-        code: stockId, name: stockName,
-        closePrice, prevClose, cost: null, costDays: 0, date: latestDate,
-        warning: '外資持股不足，無法估算成本，請改用手動輸入'
-      });
-    }
+    // 目前預設用 E（移動持倉 × 收盤價），最接近多數看盤工具
+    const cost = r2(methods.E_holding_close ?? methods.D_holding_avg ?? methods.A_buy60_close);
 
     return res.status(200).json({
       code: stockId, name: stockName,
       closePrice, prevClose,
-      cost: Math.round(cost * 100) / 100,
-      costDays,
+      cost,
+      costDays: foreignRows.length,
       date: latestDate,
-      // debug: { costA, costB, costC }  // 開啟可除錯比對
+      ...(debug === '1' ? { debug: allMethods } : {})
     });
 
   } catch (err) {
-    console.error('API error:', err);
-    return res.status(500).json({
-      error: '資料抓取失敗，請稍後再試',
-      detail: err.message
-    });
+    console.error(err);
+    return res.status(500).json({ error: '資料抓取失敗', detail: err.message });
   }
 }
 
-// ══════════════════════════════════════════
-// 成本計算方法
-// ══════════════════════════════════════════
-
-// 方法A：近N日買進加權均價
-function calcRollingBuyCost(rows, priceMap, days) {
+// ── 滾動加權（近N日買/淨買 × 價格）──
+function calcRolling(rows, priceMap, days, mode) {
   const recent = rows.slice(-days);
   let val = 0, shares = 0;
   for (const r of recent) {
-    const buy   = parseInt(r.buy || 0, 10);
+    const qty = mode === 'buy'
+      ? parseInt(r.buy || 0, 10)
+      : parseInt(r.buy || 0, 10) - parseInt(r.sell || 0, 10);
     const price = priceMap[r.date];
-    if (buy > 0 && price) { val += buy * price; shares += buy; }
+    if (qty > 0 && price) { val += qty * price; shares += qty; }
   }
   return shares > 0 ? val / shares : null;
 }
 
-// 方法B：近N日淨買超加權均價
-function calcRollingNetCost(rows, priceMap, days) {
-  const recent = rows.slice(-days);
-  let val = 0, shares = 0;
-  for (const r of recent) {
-    const net   = parseInt(r.buy || 0, 10) - parseInt(r.sell || 0, 10);
-    const price = priceMap[r.date];
-    if (net > 0 && price) { val += net * price; shares += net; }
-  }
-  return shares > 0 ? val / shares : null;
-}
-
-// 方法C：累積移動持倉加權成本（業界主流）
-// 原理：模擬外資「庫存」概念
-//   - 買進 → 用當日均價加入持倉，更新加權成本
-//   - 賣出 → 減少持倉，成本不變（假設先進先出）
-//   - 持倉歸零或轉負 → 重置
-function calcMovingHoldingCost(rows, avgMap) {
-  let holdShares = 0;  // 目前外資持倉（張）
-  let holdValue  = 0;  // 持倉總成本（元）
-
+// ── 移動持倉加權成本 ──
+function calcMovingHolding(rows, priceMap) {
+  let holdShares = 0, holdValue = 0;
   for (const r of rows) {
     const buy   = parseInt(r.buy  || 0, 10);
     const sell  = parseInt(r.sell || 0, 10);
-    const price = avgMap[r.date];
+    const price = priceMap[r.date];
     if (!price) continue;
-
-    if (buy > 0) {
-      // 買進：加權平均更新成本
-      holdValue  += buy * price;
-      holdShares += buy;
+    if (buy > 0)  { holdValue += buy * price; holdShares += buy; }
+    if (sell > 0 && holdShares > 0) {
+      const costPs   = holdValue / holdShares;
+      const actualSell = Math.min(sell, holdShares);
+      holdValue  -= actualSell * costPs;
+      holdShares -= actualSell;
     }
-    if (sell > 0) {
-      // 賣出：按比例扣除持倉成本
-      if (holdShares > 0) {
-        const costPerShare = holdValue / holdShares;
-        const actualSell   = Math.min(sell, holdShares);
-        holdValue  -= actualSell * costPerShare;
-        holdShares -= actualSell;
-      }
-    }
-
-    // 持倉不可為負
     if (holdShares <= 0) { holdShares = 0; holdValue = 0; }
   }
-
   return holdShares > 0 ? holdValue / holdShares : null;
 }
 
-// ══════════════════════════════════════════
-// 工具函式
-// ══════════════════════════════════════════
-
+// ── helpers ──
 async function fetchJSON(url) {
   const resp = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0' },
-    signal: AbortSignal.timeout(12000)
+    signal: AbortSignal.timeout(15000)
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return resp.json();
 }
-
-function toDateStr(d) {
-  return d.toISOString().slice(0, 10);
-}
-
-function daysAgo(n) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d;
-}
+const toDateStr = d => d.toISOString().slice(0, 10);
+function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d; }
