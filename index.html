@@ -125,22 +125,52 @@ h1 { font-size: 26px; font-weight: 900; color: var(--accent); letter-spacing: 0.
 .section:last-child { border-bottom:none; }
 .sec-title { font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;letter-spacing:0.06em; }
 
-/* Wave bar */
-.wave-bar-outer { position:relative;margin-bottom:44px;padding:12px 0 0; }
-.wave-bar { display:flex;height:32px;border-radius:8px;overflow:hidden;position:relative; }
-.wave-seg { display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;font-family:'JetBrains Mono',monospace;overflow:hidden;white-space:nowrap; }
-.seg-leek   { background:#c8f0c8;color:#276827;border-right:2px solid #a0d8a0; }
-.seg-watch  { background:#e8e0d8;color:#605040;border-right:2px solid #d0c4b0; }
-.seg-go     { background:#b8f0d0;color:#0a5a30;border-right:2px solid #80d8a8; }
-.seg-warn   { background:#fff0a0;color:#806000;border-right:2px solid #e8d060; }
-.seg-reduce { background:#ffd8a0;color:#804000;border-right:2px solid #e8b060; }
-.seg-exit   { background:#ffc0c0;color:#800000; }
-.price-needle { position:absolute;top:0;bottom:0;width:3px;background:#2c1a0e;border-radius:3px;z-index:20;transition:left 0.5s cubic-bezier(0.34,1.56,0.64,1); }
-.price-needle::before { content:attr(data-price);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#2c1a0e;color:white;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap; }
-.price-needle::after { content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top:4px solid #2c1a0e; }
-.stop-needle { position:absolute;top:0;bottom:0;width:2px;background:#d63030;border-radius:2px;z-index:18; }
-.stop-needle::after { content:attr(data-label);position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#d63030;color:white;font-size:9px;font-family:'JetBrains Mono',monospace;font-weight:700;padding:2px 5px;border-radius:4px;white-space:nowrap; }
-.bar-ruler { display:flex;justify-content:space-between;margin-top:36px;font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;overflow:hidden; }
+/* Wave stair — 取代舊橫條 */
+.wave-stair { display:flex;flex-direction:column;gap:6px; }
+.stair-row {
+  display:flex;align-items:stretch;border-radius:10px;overflow:hidden;
+  border:1.5px solid transparent;transition:all 0.2s;position:relative;
+}
+.stair-row.active { box-shadow:0 0 0 2.5px #2c1a0e; transform:scale(1.01); z-index:2; }
+.stair-row.above  { opacity:0.45; }
+
+.stair-color {
+  width:8px;flex-shrink:0;
+}
+.stair-body {
+  flex:1;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.stair-left { display:flex;align-items:center;gap:8px; }
+.stair-emoji { font-size:20px;line-height:1;flex-shrink:0; }
+.stair-label { font-size:13px;font-weight:700; }
+.stair-sub   { font-size:11px;margin-top:1px;opacity:0.75; }
+.stair-right { text-align:right;flex-shrink:0; }
+.stair-price { font-size:16px;font-weight:900;font-family:'JetBrains Mono',monospace; }
+.stair-range { font-size:10px;opacity:0.7;margin-top:1px;font-family:'JetBrains Mono',monospace; }
+
+/* 現價徽章 */
+.stair-now {
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  background:#2c1a0e;color:white;font-size:10px;font-weight:700;
+  font-family:'JetBrains Mono',monospace;padding:3px 8px;border-radius:20px;
+  white-space:nowrap;
+}
+/* 停損徽章 */
+.stair-stop {
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  background:#d63030;color:white;font-size:10px;font-weight:700;
+  font-family:'JetBrains Mono',monospace;padding:3px 8px;border-radius:20px;
+  white-space:nowrap;
+}
+
+/* 顏色主題 */
+.stair-leek   { background:#f0fff0;border-color:#a0d8a0; } .stair-leek   .stair-color { background:#60c860; }
+.stair-watch  { background:#f8f4f0;border-color:#d0c4b0; } .stair-watch  .stair-color { background:#b0a090; }
+.stair-go     { background:#edfff5;border-color:#60d898; } .stair-go     .stair-color { background:#2ea869; }
+.stair-warn   { background:#fffce0;border-color:#e8d060; } .stair-warn   .stair-color { background:#f0a500; }
+.stair-reduce { background:#fff5e8;border-color:#e8b060; } .stair-reduce .stair-color { background:#e07020; }
+.stair-exit   { background:#fff0f0;border-color:#e88080; } .stair-exit   .stair-color { background:#d63030; }
+.stair-stop-row { background:#fff2f2;border-color:#d63030;border-style:dashed; } .stair-stop-row .stair-color { background:#d63030; }
 
 /* Levels */
 .levels-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:8px; }
@@ -347,29 +377,6 @@ function buildResult(code, name, cost, closePrice, prevClose, dataSource) {
   const stopLoss = closePrice * 0.94;
   const c104=cost*1.04, c12=cost*1.2, c14=cost*1.4, c17=cost*1.7;
 
-  const barMin=cost*0.82, barMax=cost*1.88, barRange=barMax-barMin;
-  const lp = v => Math.min(Math.max((v-barMin)/barRange*100,0),100).toFixed(2);
-  const wp = (a,b) => Math.min(Math.max((Math.min(b,barMax)-Math.max(a,barMin))/barRange*100,0),100).toFixed(2);
-
-  const segs=[
-    {cls:'seg-leek',  from:barMin,to:cost,  txt:'🧅韭'},
-    {cls:'seg-watch', from:cost,  to:c104,  txt:'👀觀'},
-    {cls:'seg-go',    from:c104,  to:c12,   txt:'🚀入'},
-    {cls:'seg-warn',  from:c12,   to:c14,   txt:'🎯一'},
-    {cls:'seg-reduce',from:c14,   to:c17,   txt:'🎯二'},
-    {cls:'seg-exit',  from:c17,   to:barMax,txt:'⚠️出'},
-  ];
-  const segsHtml=segs.map(s=>`<div class="wave-seg ${s.cls}" style="width:${wp(s.from,s.to)}%">${s.txt}</div>`).join('');
-
-  const levels=[
-    {icon:'🧅',name:'韭菜警戒', price:cost,    mult:'成本',  note:'低於此=外資虧損，危！',     cls:'c-leek'},
-    {icon:'👀',name:'觀察盤整', price:c104,    mult:'×1.04', note:'突破此點才確立多頭起飛。',   cls:'c-watch'},
-    {icon:'🚀',name:'關卡一',   price:c12,     mult:'×1.2',  note:'第一波高點，盤整3~5日。',   cls:'c-warn'},
-    {icon:'🎯',name:'關卡二',   price:c14,     mult:'×1.4',  note:'第二波目標，留意出貨壓力。', cls:'c-reduce'},
-    {icon:'⚠️',name:'關卡三',   price:c17,     mult:'×1.7',  note:'最後高點，過熱區勿追！',    cls:'c-exit'},
-    {icon:'🛑',name:'停損線',   price:stopLoss,mult:'-6%',   note:'現價下跌6%，務必設定。',    cls:'c-stop'},
-  ];
-
   const isLeek = zone.key==='leek';
   const leekHtml = isLeek ? `
     <div class="leek-box">
@@ -403,29 +410,46 @@ function buildResult(code, name, cost, closePrice, prevClose, dataSource) {
     </div>
 
     <div class="section" style="overflow:visible">
-      <div class="sec-title">📊 波浪位置圖</div>
-      <div class="wave-bar-outer">
-        <div class="wave-bar">
-          ${segsHtml}
-          <div class="stop-needle" style="left:${lp(stopLoss)}%" data-label="停損${fmt(stopLoss)}"></div>
-          <div class="price-needle" style="left:${lp(closePrice)}%" data-price="${fmt(closePrice)}"></div>
-        </div>
-        <div class="bar-ruler">
-          <span>🧅韭菜</span><span>👀觀察</span><span>×1.04</span><span>×1.2</span><span>×1.4</span><span>×1.7</span>
-        </div>
-      </div>
-    </div>
+      <div class="sec-title">📊 波浪位置 · 關鍵價位</div>
+      <div class="wave-stair">
+        ${(()=>{
+          const rows = [
+            { key:'exit',   cls:'stair-exit',   emoji:'⚠️', label:'關卡三（×1.7）', sub:'最後高點，過熱勿追', price:c17,    rangeStr:`≥ ${fmt(c17)}` },
+            { key:'reduce', cls:'stair-reduce',  emoji:'🎯', label:'關卡二（×1.4）', sub:'第二波目標，留意出貨', price:c14,   rangeStr:`${fmt(c14)} ~ ${fmt(c17)}` },
+            { key:'warn',   cls:'stair-warn',    emoji:'🎯', label:'關卡一（×1.2）', sub:'第一波高點，盤整3~5日', price:c12,  rangeStr:`${fmt(c12)} ~ ${fmt(c14)}` },
+            { key:'go',     cls:'stair-go',      emoji:'🚀', label:'突破起飛（×1.04）',sub:'站穩此點確立多頭',  price:c104,  rangeStr:`${fmt(c104)} ~ ${fmt(c12)}` },
+            { key:'watch',  cls:'stair-watch',   emoji:'👀', label:'觀察盤整區',     sub:'略高於成本，尚未突破', price:cost, rangeStr:`${fmt(cost)} ~ ${fmt(c104)}` },
+            { key:'leek',   cls:'stair-leek',    emoji:'🧅', label:'韭菜危險區',     sub:'股價低於外資成本',    price:cost,  rangeStr:`< ${fmt(cost)}` },
+          ];
+          const stopRow = { cls:'stair-stop-row', emoji:'🛑', label:'停損線（-6%）', sub:'跌破此點建議停損', price:stopLoss, rangeStr:fmt(stopLoss) };
 
-    <div class="section">
-      <div class="sec-title">🎯 關鍵價位</div>
-      <div class="levels-grid">
-        ${levels.map(l=>`<div class="level-card ${l.cls}">
-          <div class="level-icon">${l.icon}</div>
-          <div class="level-name">${l.name}</div>
-          <div class="level-price" style="color:${l.cls==='c-stop'?'#d63030':'var(--text)'}">${fmt(l.price)}</div>
-          <div class="level-mult">${l.mult}</div>
-          <div class="level-note">${l.note}</div>
-        </div>`).join('')}
+          return rows.map(r => {
+            const isActive = zone.key === r.key;
+            const isAbove  = rows.indexOf(r) < rows.findIndex(x=>x.key===zone.key);
+            // 現價徽章：顯示在目前所在區間
+            const nowBadge  = isActive ? `<div class="stair-now">▶ 現在 ${fmt(closePrice)}</div>` : '';
+            // 停損徽章：顯示在停損線所屬區間（找停損落在哪個區間）
+            const stopInThisZone = (r.key === getZone(stopLoss, cost).key) && !isActive;
+            const stopBadge = stopInThisZone ? `<div class="stair-stop">🛑 停損 ${fmt(stopLoss)}</div>` : '';
+            return `<div class="stair-row ${r.cls} ${isActive?'active':''} ${isAbove?'above':''}">
+              <div class="stair-color"></div>
+              <div class="stair-body">
+                <div class="stair-left">
+                  <div class="stair-emoji">${r.emoji}</div>
+                  <div>
+                    <div class="stair-label">${r.label}</div>
+                    <div class="stair-sub">${r.sub}</div>
+                  </div>
+                </div>
+                <div class="stair-right" style="${isActive||stopBadge?'opacity:0':''}">
+                  <div class="stair-price">${r.price === cost && r.key!=='watch' ? fmt(r.price) : fmt(r.price)}</div>
+                  <div class="stair-range">${r.rangeStr}</div>
+                </div>
+              </div>
+              ${nowBadge}${stopBadge}
+            </div>`;
+          }).join('');
+        })()}
       </div>
     </div>
 
