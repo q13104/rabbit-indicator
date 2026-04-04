@@ -42,6 +42,36 @@ h1 { font-size: 26px; font-weight: 900; color: var(--accent); letter-spacing: 0.
 .search-hint { font-size:11px;color:var(--muted);margin-top:8px; }
 .search-hint code { background:#f0e8e0;padding:1px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace; }
 
+/* 修正成本列 */
+.override-bar {
+  background:#fff8f0;border:1.5px solid #f5c880;border-radius:12px;
+  padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.override-bar label { font-size:12px;color:#a05c00;font-weight:600;white-space:nowrap; }
+.override-input {
+  flex:1;min-width:100px;max-width:140px;
+  background:white;border:1.5px solid #f5c880;border-radius:7px;
+  padding:8px 10px;font-size:14px;font-family:'JetBrains Mono',monospace;
+  color:var(--text);outline:none;transition:border-color 0.2s;
+}
+.override-input:focus { border-color:var(--accent); }
+.override-btn {
+  padding:8px 16px;background:#e07020;border:none;border-radius:7px;
+  color:white;font-size:12px;font-weight:700;cursor:pointer;
+  font-family:'Noto Sans TC',sans-serif;white-space:nowrap;transition:opacity 0.15s;
+}
+.override-btn:hover { opacity:0.88; }
+.override-reset {
+  padding:8px 12px;background:transparent;border:1.5px solid #d0c4b0;border-radius:7px;
+  color:var(--muted);font-size:12px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;
+  white-space:nowrap;transition:all 0.15s;
+}
+.override-reset:hover { border-color:var(--accent);color:var(--accent); }
+.override-tag {
+  font-size:10px;background:#fff3cd;border:1px solid #f5c880;
+  border-radius:4px;padding:2px 7px;color:#a05c00;font-weight:600;
+}
+
 /* Loading spinner */
 .loading-box { padding:30px;text-align:center; }
 .spinner { width:32px;height:32px;border:3px solid #f0dcc8;border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px; }
@@ -429,6 +459,8 @@ function buildResult(code, name, cost, closePrice, prevClose, dataSource) {
 // ══════════════════════════════════════
 // AUTO SEARCH
 // ══════════════════════════════════════
+let _lastAutoData = null; // 儲存最後一次查詢結果，供修正成本使用
+
 async function autoSearch() {
   const code = document.getElementById('autoInput').value.trim().toUpperCase();
   const btn  = document.getElementById('searchBtn');
@@ -436,6 +468,7 @@ async function autoSearch() {
   if (!code) return;
 
   btn.disabled = true;
+  _lastAutoData = null;
   res.innerHTML = `<div class="card"><div class="loading-box">
     <div class="spinner"></div>
     <div class="loading-txt">正在查詢 ${code} 的外資資料...</div>
@@ -454,14 +487,54 @@ async function autoSearch() {
       return;
     }
 
-    const srcNote = `證交所資料 · 外資成本採近${data.costDays||60}日加權估算 · 最後更新：${data.date||''}`;
-    res.innerHTML = buildResult(data.code, data.name, data.cost, data.closePrice, data.prevClose, srcNote);
+    _lastAutoData = data;
+    renderAutoResult(data, data.cost, false);
 
   } catch (e) {
     res.innerHTML = `<div class="error-box">⚠️ 網路錯誤：${e.message}</div>`;
   } finally {
     btn.disabled = false;
   }
+}
+
+function renderAutoResult(data, cost, isOverride) {
+  const res = document.getElementById('autoResult');
+  const srcNote = isOverride
+    ? `手動修正成本 · API估算：${fmt(data.cost)} · 收盤日：${data.date||''}`
+    : `FinMind資料 · 外資持倉移動加權估算 · 收盤日：${data.date||''}`;
+
+  const overrideTag = isOverride
+    ? `<span class="override-tag">✏️ 已修正</span>` : '';
+
+  res.innerHTML = `
+    <div class="override-bar">
+      <label>✏️ 修正外資成本：</label>
+      <input class="override-input" id="overrideCost" type="number"
+        step="0.01" placeholder="${fmt(cost)}"
+        value="${isOverride ? fmt(cost) : ''}"
+        onkeydown="if(event.key==='Enter')applyCostOverride()">
+      <button class="override-btn" onclick="applyCostOverride()">套用重算</button>
+      ${isOverride ? `<button class="override-reset" onclick="resetCostOverride()">還原估算值</button>` : ''}
+      ${overrideTag}
+    </div>
+    ${buildResult(data.code, data.name, cost, data.closePrice, data.prevClose, srcNote)}
+  `;
+}
+
+function applyCostOverride() {
+  if (!_lastAutoData) return;
+  const val = parseFloat(document.getElementById('overrideCost').value);
+  if (!val || val <= 0) {
+    document.getElementById('overrideCost').style.borderColor = '#e88080';
+    setTimeout(() => document.getElementById('overrideCost').style.borderColor = '', 1000);
+    return;
+  }
+  renderAutoResult(_lastAutoData, val, true);
+}
+
+function resetCostOverride() {
+  if (!_lastAutoData) return;
+  renderAutoResult(_lastAutoData, _lastAutoData.cost, false);
 }
 
 // ══════════════════════════════════════
